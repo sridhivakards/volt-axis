@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>VoltAxis Motors | Battery health analytics</title>
+  <meta name="description" content="Portfolio site for VoltAxis Motors, a fictional heavy electric truck maker. Battery analytics dashboard built on the NASA lithium-ion aging dataset: state of health curves, anomaly flags, and remaining useful life estimates for four cells.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <style>
+    :root {
+      --bg: #f3f6f0;
+      --ink: #12261d;
+      --mut: #4d6358;
+      --pine: #0c3b2c;
+      --on: #eef5ec;
+      --lime: #2fd07f;
+      --amb: #d98a14;
+      --line: #cfdacb;
+      --card: #fff;
+      --scrim-sec: linear-gradient(180deg, rgba(243, 246, 240, .86) 0%, rgba(243, 246, 240, .52) 48%, rgba(243, 246, 240, .82) 100%);
+      --glass: rgba(255, 255, 255, .86);
+      --glass-fig: rgba(243, 246, 240, .89);
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme=light]) {
+        --bg: #0b1511;
+        --ink: #e6efe8;
+        --mut: #9fb4a8;
+        --pine: #0f4a37;
+        --card: #12211a;
+        --line: #25382e;
+        --amb: #f0a63a;
+        --scrim-sec: linear-gradient(180deg, rgba(11, 21, 17, .86) 0%, rgba(11, 21, 17, .54) 48%, rgba(11, 21, 17, .82) 100%);
+        --glass: rgba(18, 33, 26, .84);
+        --glass-fig: rgba(11, 21, 17, .87);
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme=dark] {
+      --bg: #0b1511;
+      --ink: #e6efe8;
+      --mut: #9fb4a8;
+      --pine: #0f4a37;
+      --card: #12211a;
+      --line: #25382e;
+      --amb: #f0a63a;
+      --scrim-sec: linear-gradient(180deg, rgba(11, 21, 17, .86) 0%, rgba(11, 21, 17, .54) 48%, rgba(11, 21, 17, .82) 100%);
+      --glass: rgba(18, 33, 26, .84);
+      --glass-fig: rgba(11, 21, 17, .87);
+      color-scheme: dark;
+    }
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+      scroll-behavior: smooth;
+    }
+    *, *:before, *:after {
+      box-sizing: inherit;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 17px/1.6 "Instrument Sans", system-ui, sans-serif;
+    }
+    h1, h2, h3 {
+      font-family: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+      line-height: 1.05;
+      margin: 0;
+      letter-spacing: -.02em;
+    }
+    a {
+      color: inherit;
+    }
+    .w {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .logo {
+      font: 800 22px "Bricolage Grotesque", sans-serif;
+      text-decoration: none;
+    }
+    .logo i {
+      font-style: normal;
+      color: var(--lime);
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    nav a {
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 15px;
+    }
+    nav a:hover {
+      text-decoration: underline;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--pine);
+      color: var(--on);
+    }
+    .hero > .w, #fleet > .w, #analytics > .w, #method > .w, footer > .w {
+      position: relative;
+      z-index: 2;
+    }
+    .bg-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .bg-stage.bg-scrub {
+      clip-path: inset(var(--scrub-y, 8%) var(--scrub-x, 4%) round var(--scrub-r, 16px));
+      will-change: clip-path;
+    }
+    .bg-truck {
+      position: absolute;
+      inset: -14% 0;
+      width: 100%;
+      height: 128%;
+      object-fit: cover;
+      object-position: center;
+      will-change: transform;
+      transform: translate3d(0, 0, 0) scale(1.05);
+    }
+    .bg-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .hero .bg-scrim {
+      background: linear-gradient(105deg, rgba(8, 36, 26, .91) 0%, rgba(12, 59, 44, .74) 54%, rgba(8, 30, 22, .84) 100%);
+    }
+    .hero .w {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 48px;
+      align-items: center;
+      padding-top: 34px;
+      padding-bottom: 64px;
+    }
+    .hero header {
+      color: var(--on);
+    }
+    h1 {
+      font-size: clamp(38px, 5.4vw, 66px);
+      font-weight: 800;
+    }
+    .hero p {
+      max-width: 46ch;
+      color: #c5d9cb;
+      margin: 20px 0 28px;
+    }
+    .btn {
+      display: inline-block;
+      background: var(--lime);
+      color: #06281c;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .btn:focus-visible, a:focus-visible, button:focus-visible {
+      outline: 3px solid var(--amb);
+      outline-offset: 2px;
+    }
+    .hc {
+      background: rgba(8, 28, 21, .64);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 14px;
+      padding: 16px;
+      position: relative;
+    }
+    .hc small {
+      color: #b3cbb9;
+      display: block;
+      margin-bottom: 6px;
+    }
+    section {
+      padding: 72px 0;
+    }
+    h2 {
+      font-size: clamp(30px, 3.6vw, 44px);
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .lead {
+      color: var(--mut);
+      max-width: 60ch;
+      margin: 0 0 30px;
+    }
+    #fleet {
+      position: relative;
+      overflow: hidden;
+      background: #091d16;
+      color: var(--on);
+    }
+    #fleet .bg-scrim {
+      background: linear-gradient(180deg, rgba(8, 30, 22, .82) 0%, rgba(11, 48, 36, .66) 50%, rgba(7, 25, 19, .88) 100%);
+    }
+    #fleet .lead {
+      color: #cde0d3;
+    }
+    .fleet div {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 20px;
+      padding: 20px 22px;
+      background: rgba(9, 32, 24, .52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .fleet div:last-child {
+      margin-bottom: 0;
+    }
+    .fleet h3 {
+      font-size: 24px;
+    }
+    .fleet p {
+      margin: 0;
+      color: #d6e6db;
+    }
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity .65s cubic-bezier(.22, 1, .36, 1), transform .65s cubic-bezier(.22, 1, .36, 1);
+    }
+    [data-reveal].is-in {
+      opacity: 1;
+      transform: none;
+    }
+    .dash {
+      position: relative;
+      overflow: hidden;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .dash .bg-scrim, #method .bg-scrim {
+      background: var(--scrim-sec);
+    }
+    #method {
+      position: relative;
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .tabs button {
+      font: 600 15px "Instrument Sans", sans-serif;
+      border: 1.5px solid var(--pine);
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--ink);
+      padding: 9px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .tabs button[aria-pressed=true] {
+      background: var(--pine);
+      color: var(--on);
+    }
+    .tabs button.add-btn {
+      border-style: dashed;
+      color: var(--mut);
+    }
+    .tabs button.add-btn:hover {
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(6, 20, 14, .55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-bg.open {
+      display: flex;
+    }
+    .modal {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .28);
+    }
+    .modal-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .modal-hd h3 {
+      font-size: 24px;
+    }
+    .modal-close {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .m-row {
+      margin-bottom: 14px;
+    }
+    .m-row label {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .m-row input, .m-row textarea {
+      width: 100%;
+      font: 400 14px/1.45 "Instrument Sans", system-ui, sans-serif;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .m-row textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      min-height: 150px;
+      resize: vertical;
+    }
+    .m-sub {
+      font-size: 13px;
+      color: var(--mut);
+      margin: 4px 0 0;
+    }
+    .m-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .btn-sec {
+      display: inline-block;
+      font: 600 14px "Instrument Sans", sans-serif;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 14px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .m-err {
+      color: #c93b2b;
+      font-size: 13.5px;
+      margin-top: 10px;
+      display: none;
+    }
+    .kpi {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .kpi div {
+      padding: 14px 16px;
+      border-right: 1px solid var(--line);
+    }
+    .kpi div:last-child {
+      border: 0;
+    }
+    .kpi b {
+      display: block;
+      font: 700 28px "Bricolage Grotesque", sans-serif;
+    }
+    .kpi span {
+      font-size: 13.5px;
+      color: var(--mut);
+    }
+    .ch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+    .ch figure {
+      margin: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      background: var(--glass-fig);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      position: relative;
+    }
+    .hc svg line {
+      stroke: rgba(255, 255, 255, .16);
+    }
+    .hc svg text {
+      fill: #b3cbb9;
+    }
+    figcaption {
+      font-size: 14px;
+      color: var(--mut);
+      margin-top: 8px;
+    }
+    figcaption b {
+      color: var(--ink);
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--mut);
+      margin-top: 6px;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sw-line {
+      width: 16px;
+      height: 2.5px;
+      display: inline-block;
+      border-radius: 2px;
+    }
+    .sw-dash {
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed var(--mut);
+      display: inline-block;
+    }
+    .sw-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amb);
+      display: inline-block;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: crosshair;
+    }
+    svg text {
+      font: 12px "Instrument Sans", sans-serif;
+      fill: var(--mut);
+    }
+    .tip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 50;
+      background: var(--pine);
+      color: var(--on);
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+      display: none;
+      white-space: nowrap;
+    }
+    .note {
+      font-size: 15px;
+      color: var(--mut);
+      margin-top: 16px;
+    }
+    #analytics .note, #method .note, #table-cap {
+      display: inline-block;
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: var(--ink);
+    }
+    #analytics .note:empty, .note:empty {
+      display: none;
+    }
+    .scroll {
+      overflow-x: auto;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 16px 4px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 520px;
+      font-size: 15.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    th {
+      font-weight: 600;
+    }
+    td.n, th.n {
+      text-align: right;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px 24px 8px;
+    }
+    .cols p {
+      margin: 0 0 14px;
+    }
+    footer {
+      position: relative;
+      overflow: hidden;
+      background: var(--pine);
+      color: #c5d9cb;
+      padding: 48px 0;
+      font-size: 14.5px;
+    }
+    footer .bg-scrim {
+      background: linear-gradient(180deg, rgba(8, 32, 24, .84) 0%, rgba(6, 23, 17, .93) 100%);
+    }
+    footer p {
+      margin: 0 0 8px;
+      max-width: 80ch;
+    }
+    @media (max-width: 820px) {
+      .hero .w, .cols, .ch {
+        grid-template-columns: 1fr;
+      }
+      .kpi {
+        grid-template-columns: 1fr 1fr;
+      }
+      .kpi div {
+        border-bottom: 1px solid var(--line);
+      }
+      .fleet div {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      nav {
+        gap: 14px;
+      }
+      section {
+        padding: 52px 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      .bg-stage.bg-scrub {
+        clip-path: none !important;
+      }
+      .bg-truck {
+        transform: none !important;
+      }
+      [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hero" id="heroSection">
+    <div class="bg-stage" aria-hidden="true">
+      <img class="bg-truck" id="bgHero" src="assets/truck-highway.jpg" alt="" loading="eager">
+      <div class="bg-scrim"></div>
+    </div>
+    <div class="w" style="display:block;padding-bottom:0">
+      <header>
+        <a class="logo" href="#top">Volt<i>Axis</i></a>
+        <nav aria-label="Primary navigation">
+          <a href="#fleet">Fleet</a>
+          <a href="#analytics">Battery analytics</a>
+          <a href="#method">Method</a>
+        </nav>
+      </header>
+    </div>
+    <div class="w" id="top">
+      <div>
+        <h1>Heavy electric trucks with batteries we can read ahead of time.</h1>
+        <p>Every VoltAxis truck reports how its battery is aging. Our analytics team turns that into a health score, early warnings and an estimate of the cycles left, so depots plan service before a truck is off the road.</p>
+        <a class="btn" href="#analytics">Open the battery dashboard</a>
+      </div>
+      <div class="hc">
+        <small>Cell B0005: capacity over 168 charge cycles, from real test data</small>
+        <svg id="hero" viewBox="0 0 560 300" role="img" aria-label="Battery state of health falling over 168 cycles"></svg>
+      </div>
+    </div>
+  </div>
+
+  <section id="fleet">
+    <div class="bg-stage bg-scrub" id="fleetBgWrap" aria-hidden="true">
+      <img class="bg-truck" id="bgFleet" src="assets/truck-quarry.jpg" alt="" loading="lazy">
+      <div class="bg-scrim"></div>
+    </div>
+    <div class="w fleet">
+      <h2>The fleet</h2>
+      <p class="lead">Three platforms, one battery data pipeline. Prototype models shown for portfolio purposes.</p>
+      <div data-reveal>
+        <h3>VX City</h3>
+        <p>Urban delivery truck. Short routes, frequent depot charging, so we watch cycle count and charge temperature closely.</p>
+      </div>
+      <div data-reveal>
+        <h3>VX Regional</h3>
+        <p>Tractor unit for regional freight. Long daily duty makes capacity fade the number that matters most to fleet managers.</p>
+      </div>
+      <div data-reveal>
+        <h3>VX Haul</h3>
+        <p>Heavy hauler for mines and ports. Hot, hard-working packs, where early anomaly alerts save the most downtime.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="analytics" class="dash">
+    <div class="bg-stage bg-scrub" id="dashBgWrap" aria-hidden="true">
+      <img class="bg-truck" id="bgDash" src="assets/truck-lineup.jpg" alt="" loading="lazy">
+      <div class="bg-scrim"></div>
+    </div>
+    <div class="w">
+      <h2>Battery health dashboard</h2>
+      <p class="lead">Four lithium-ion cells from the NASA Ames aging experiment, each charged and discharged until the capacity faded. Pick a cell or hover over the charts to inspect individual cycles.</p>
+      <div class="tabs" id="tabs" role="group" aria-label="Choose a battery"></div>
+      <div class="kpi" id="kpi" data-reveal></div>
+      <div class="ch">
+        <figure data-reveal>
+          <svg id="c1" viewBox="0 0 520 300" role="img" aria-label="State of health by cycle"></svg>
+          <figcaption id="f1"></figcaption>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw-line" style="background:var(--lime)"></i>Measured SOH</span>
+            <span><i class="sw-dash" style="border-top-color:var(--amb)"></i>EOL (1.4 Ah)</span>
+            <span><i class="sw-dot"></i>Flagged anomaly</span>
+          </div>
+        </figure>
+        <figure data-reveal>
+          <svg id="c2" viewBox="0 0 520 300" role="img" aria-label="Remaining useful life, actual and predicted"></svg>
+          <figcaption id="f2"></figcaption>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw-dash"></i>True RUL</span>
+            <span><i class="sw-line" style="background:var(--lime)"></i>Predicted RUL (clamped ≥ 0)</span>
+          </div>
+        </figure>
+      </div>
+      <p class="note" id="note"></p>
+    </div>
+  </section>
+
+  <section id="method">
+    <div class="bg-stage bg-scrub" id="methodBgWrap" aria-hidden="true">
+      <img class="bg-truck" id="bgMethod" src="assets/truck-etr.jpg" alt="" loading="lazy">
+      <div class="bg-scrim"></div>
+    </div>
+    <div class="w">
+      <h2>How the numbers were made</h2>
+      <p class="lead">Everything on this page comes from the NASA dataset. Nothing is simulated.</p>
+      <div class="cols" data-reveal>
+        <div>
+          <p><b>Data.</b> The NASA Ames Prognostics Center battery set: cells B0005, B0006, B0007 and B0018, cycled at room temperature with a 2 A discharge. I read each discharge cycle's capacity, voltage and temperature with Python and pandas, then saved the cleaned table for MySQL and Power BI.</p>
+          <p><b>State of health.</b> Capacity divided by that cell's first measured capacity. End of life is 1.4 Ah, the 30% fade point NASA used on a 2 Ah rating.</p>
+          <p><b>Anomalies.</b> A reading is flagged when its capacity sits more than three standard deviations from an 11-cycle rolling median. These are mostly short capacity recoveries after rest periods.</p>
+        </div>
+        <div>
+          <p><b>Random Forest.</b> Health is estimated from discharge time, voltage and temperature, without using capacity. Each cell is tested after training on the other three. Remaining life is estimated from smoothed capacity and its trend, tested the same way.</p>
+          <p><b>Honest limits.</b> B0007 never dropped to 1.4 Ah (its lowest was 1.4005), so it has no true remaining-life value to score against. B0006 fades faster than the others, and the health model does worse on it than a simple straight line. Four cells is a small sample.</p>
+        </div>
+      </div>
+      <p id="table-cap" style="font-weight:600;margin:28px 0 8px">Held-out test results (one cell tested at a time)</p>
+      <div class="scroll" data-reveal>
+        <table aria-labelledby="table-cap">
+          <tr>
+            <th>Cell</th>
+            <th class="n">Health error, Random Forest (%)</th>
+            <th class="n">Health error, straight line (%)</th>
+            <th class="n">Remaining life error (cycles)</th>
+          </tr>
+          <tr><td>B0005</td><td class="n">2.8</td><td class="n">3.6</td><td class="n">13.0</td></tr>
+          <tr><td>B0006</td><td class="n">9.2</td><td class="n">8.4</td><td class="n">8.9</td></tr>
+          <tr><td>B0007</td><td class="n">2.9</td><td class="n">6.7</td><td class="n">not scored</td></tr>
+          <tr><td>B0018</td><td class="n">1.7</td><td class="n">2.6</td><td class="n">5.8</td></tr>
+        </table>
+      </div>
+      <p class="note">Errors are mean absolute errors. For remaining life, about 93% of the model's weight sits on smoothed capacity, so it mostly reads the health curve forward.</p>
+    </div>
+  </section>
+
+  <footer id="footerSection">
+    <div class="bg-stage" aria-hidden="true">
+      <img class="bg-truck" id="bgFooter" src="assets/truck-haul.jpg" alt="" loading="lazy">
+      <div class="bg-scrim"></div>
+    </div>
+    <div class="w">
+      <p>VoltAxis Motors is a fictional company created for a data science portfolio project.</p>
+      <p>Data: B. Saha and K. Goebel (2007), Battery Data Set, NASA Prognostics Data Repository, NASA Ames Research Center.</p>
+    </div>
+  </footer>
+
+  <div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+  <div class="modal-bg" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <div class="modal">
+      <div class="modal-hd">
+        <h3 id="uploadTitle">Add recorded battery data</h3>
+        <button type="button" class="modal-close" id="closeModal" aria-label="Close dialog">&times;</button>
+      </div>
+      <p class="m-sub" style="margin-bottom:14px">
+        Upload a CSV or paste recorded discharge cycles. The Python Random Forest model scores SOH, flags anomalies, and predicts remaining useful life.
+      </p>
+      <div class="m-row">
+        <label for="cellIdInput">Cell name (used if CSV has no battery_id column)</label>
+        <input id="cellIdInput" type="text" value="Custom-1" maxlength="24">
+      </div>
+      <div class="m-row">
+        <label for="csvFileInput">Upload CSV file</label>
+        <input id="csvFileInput" type="file" accept=".csv,text/csv">
+        <p class="m-sub">Required: <code>cycle, capacity_ah</code>. Recommended 6 measurements: <code>discharge_time_s, mean_voltage, min_voltage, max_temp_c, mean_temp_c</code>.</p>
+      </div>
+      <div class="m-row">
+        <label for="csvTextInput">Or paste / edit CSV rows manually</label>
+        <textarea id="csvTextInput" placeholder="cycle,capacity_ah,discharge_time_s,mean_voltage,min_voltage,max_temp_c,mean_temp_c"></textarea>
+      </div>
+      <div class="m-err" id="uploadErr"></div>
+      <div class="m-actions">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn-sec" href="/api/sample-csv" download="voltaxis_sample_cell.csv">Download sample CSV</a>
+          <button type="button" class="btn-sec" id="loadSampleBtn">Load sample rows</button>
+        </div>
+        <button type="button" class="btn" id="runPredictBtn" style="border:0;cursor:pointer">Run model &amp; plot</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const D={"B0005":{"cap":[1.8565,1.8463,1.8353,1.8353,1.8346,1.8357,1.8351,1.8258,1.8248,1.8246,1.8246,1.8142,1.8138,1.8134,1.8026,1.8021,1.8026,1.8031,1.8028,1.847,1.8474,1.8362,1.8258,1.8251,1.8256,1.814,1.8148,1.814,1.8028,1.8041,1.8518,1.8307,1.8199,1.8093,1.8046,1.7994,1.7884,1.7829,1.773,1.773,1.7679,1.7623,1.7676,1.7627,1.7517,1.7418,1.7361,1.7936,1.7832,1.7674,1.757,1.7469,1.7417,1.7364,1.7263,1.7158,1.7105,1.706,1.7003,1.6946,1.6849,1.6745,1.6746,1.6637,1.659,1.6539,1.6427,1.6379,1.6327,1.6278,1.6221,1.6113,1.6066,1.6015,1.5904,1.5858,1.5849,1.5955,1.5747,1.5649,1.5598,1.5595,1.5547,1.5489,1.5382,1.5279,1.5285,1.5226,1.5175,1.6058,1.5638,1.5481,1.5324,1.527,1.517,1.5119,1.5066,1.5015,1.4908,1.4859,1.4804,1.4752,1.4859,1.4961,1.4808,1.4698,1.4539,1.4541,1.455,1.449,1.4387,1.4334,1.4334,1.4281,1.4229,1.4174,1.4124,1.4126,1.4076,1.4334,1.4383,1.4174,1.407,1.4012,1.3967,1.3913,1.3862,1.3804,1.3752,1.3705,1.3705,1.3647,1.3754,1.3861,1.3699,1.3648,1.3543,1.3546,1.3547,1.3493,1.3442,1.339,1.3389,1.334,1.3286,1.3232,1.3182,1.3185,1.3183,1.3239,1.3601,1.3395,1.329,1.3237,1.3186,1.3135,1.3132,1.3078,1.303,1.3034,1.3034,1.2979,1.2981,1.2935,1.288,1.2875,1.309,1.3251],"an":[31,48,90,151],"rp":[97,98,98,98,98,97,97,96,96,96,95,94,93,93,92,91,89,88,88,90,90,89,89,88,88,85,86,84,83,84,86,86,84,78,76,79,78,74,72,72,72,71,71,69,67,65,64,68,68,65,62,61,61,61,60,60,58,58,56,55,54,53,52,50,50,49,49,47,47,45,38,44,37,36,35,34,34,33,32,32,31,30,29,29,27,26,26,25,22,35,25,24,24,23,21,19,17,16,16,16,15,15,15,14,14,14,13,12,11,9,7,4,2,-3,-7,-10,-12,-12,-11,-13,-12,-18,-19,-20,-21,-24,-25,-26,-27,-28,-28,-29,-22,-20,-22,-23,-28,-24,-22,-25,-27,-31,-28,-28,-31,-33,-33,-32,-32,-34,-34,-34,-35,-35,-35,-36,-36,-37,-39,-39,-36,-38,-37,-38,-39,-38,-38,-36],"eol":125},"B0006":{"cap":[2.0353,2.0251,2.0133,2.0133,2.0005,2.0139,2.0131,1.9688,1.9682,1.9572,1.9456,1.9348,1.9233,1.9119,1.9011,1.8892,1.8783,1.8676,1.8676,1.9796,1.9575,1.9458,1.9242,1.946,1.9014,1.8787,1.8683,1.856,1.8452,1.8572,1.9248,1.8822,1.8553,1.8393,1.8185,1.8135,1.7971,1.781,1.771,1.7605,1.7503,1.7395,1.7547,1.7659,1.7338,1.7133,1.7024,1.8237,1.8081,1.7758,1.7447,1.7292,1.7081,1.6976,1.6821,1.6715,1.6608,1.6511,1.6401,1.6292,1.6088,1.6035,1.599,1.5876,1.583,1.5671,1.5613,1.5512,1.5407,1.5253,1.5302,1.5247,1.5145,1.5094,1.504,1.4935,1.4876,1.5303,1.5041,1.4888,1.4783,1.4785,1.4732,1.4675,1.4516,1.4519,1.4471,1.4469,1.4417,1.5936,1.5464,1.5147,1.499,1.4831,1.473,1.4628,1.4518,1.4469,1.4414,1.4312,1.426,1.4205,1.4207,1.4523,1.4316,1.415,1.4097,1.4049,1.3952,1.3945,1.3893,1.3838,1.3737,1.3786,1.3738,1.3683,1.3633,1.3581,1.3533,1.3842,1.4051,1.3787,1.3683,1.3573,1.3525,1.3474,1.337,1.3312,1.3259,1.3216,1.3212,1.3156,1.3209,1.3474,1.326,1.3101,1.3052,1.3004,1.3002,1.2895,1.2793,1.2792,1.274,1.2741,1.2638,1.2581,1.2533,1.2532,1.2481,1.2534,1.2898,1.2635,1.248,1.2321,1.2271,1.2217,1.2111,1.2056,1.2009,1.1906,1.1852,1.1797,1.1746,1.1538,1.1644,1.1588,1.175,1.1857],"an":[20,31,48,49,90,91],"rp":[119,119,119,119,117,116,116,115,115,113,111,113,112,110,107,104,99,96,96,101,100,100,100,100,98,97,93,93,93,90,100,94,90,89,88,87,86,85,84,82,82,78,77,77,72,69,68,74,75,75,79,81,71,66,62,60,56,54,53,51,51,44,44,44,43,42,41,39,39,38,38,38,37,36,36,35,35,35,35,35,34,34,32,31,26,25,24,24,18,34,31,30,32,32,26,22,19,18,16,14,12,10,9,9,7,6,5,5,2,1,-2,-3,-4,-4,-5,-6,-6,-8,-10,-10,-8,-8,-8,-9,-9,-12,-11,-11,-12,-14,-14,-14,-13,-14,-15,-16,-17,-17,-17,-18,-20,-20,-20,-22,-22,-23,-24,-24,-28,-26,-25,-28,-30,-30,-33,-33,-36,-36,-37,-37,-38,-38,-39,-39,-40,-40,-40,-39],"eol":109},"B0007":{"cap":[1.8911,1.8806,1.8807,1.8808,1.8795,1.8807,1.8799,1.8815,1.8697,1.8701,1.87,1.8597,1.8591,1.859,1.8594,1.8587,1.8478,1.8485,1.8484,1.8808,1.8815,1.8811,1.871,1.8702,1.8707,1.8596,1.86,1.8592,1.8481,1.8492,1.8835,1.8628,1.8521,1.847,1.8368,1.8372,1.8317,1.8211,1.8165,1.8114,1.8116,1.8061,1.8132,1.8063,1.7958,1.7859,1.7803,1.8151,1.8157,1.8002,1.7904,1.7803,1.7753,1.7703,1.7601,1.7496,1.7497,1.745,1.7396,1.7286,1.7239,1.714,1.714,1.7037,1.704,1.6936,1.6877,1.6831,1.6779,1.6732,1.6674,1.6623,1.6574,1.6525,1.6472,1.6364,1.6363,1.6411,1.6316,1.6212,1.6164,1.6158,1.6167,1.6109,1.6007,1.5959,1.5962,1.5958,1.5907,1.6888,1.626,1.6157,1.6057,1.595,1.5904,1.5854,1.58,1.5752,1.5698,1.5703,1.5652,1.5596,1.565,1.575,1.5653,1.5598,1.5499,1.5439,1.545,1.5446,1.5343,1.5288,1.5289,1.5291,1.5239,1.5187,1.5136,1.5136,1.5139,1.534,1.5391,1.5236,1.5136,1.5078,1.5032,1.4978,1.4928,1.4924,1.4875,1.4825,1.4828,1.477,1.4819,1.4981,1.4821,1.4771,1.4721,1.4722,1.467,1.4618,1.4567,1.4514,1.4516,1.4468,1.4468,1.4414,1.4362,1.4368,1.4363,1.4419,1.4672,1.4519,1.4471,1.4418,1.4316,1.4318,1.4263,1.4261,1.4213,1.4163,1.4166,1.4108,1.411,1.4062,1.4063,1.4005,1.4218,1.4325],"an":[90],"rp":[119,120,120,120,119,119,119,114,112,111,110,112,108,106,100,95,93,92,92,114,110,104,96,96,93,93,92,90,91,90,94,94,91,87,86,90,88,86,85,85,86,86,86,84,82,82,80,90,90,87,85,82,82,84,77,73,72,70,68,66,67,65,64,64,63,63,62,60,60,57,56,54,53,52,52,51,51,51,51,48,46,46,46,46,45,44,44,44,43,50,47,45,45,45,44,43,42,40,40,39,37,36,35,35,35,35,35,34,32,32,32,32,30,30,27,26,26,23,23,22,24,24,24,24,22,22,22,22,20,20,19,18,18,19,19,18,17,18,17,17,16,15,15,14,14,13,6,6,5,5,9,9,13,13,12,5,4,3,3,2,1,-1,-1,-4,-8,-8,-8,-3],"eol":null},"B0018":{"cap":[1.855,1.8432,1.8396,1.8307,1.8327,1.8285,1.8212,1.8152,1.8043,1.8231,1.8121,1.8047,1.7908,1.7835,1.7809,1.7712,1.7686,1.7536,1.7462,1.7377,1.7315,1.7086,1.7115,1.7075,1.7492,1.7328,1.7222,1.7118,1.6993,1.694,1.6819,1.677,1.6655,1.6572,1.6482,1.6388,1.6276,1.6222,1.614,1.6761,1.6493,1.6324,1.6164,1.6109,1.5955,1.7267,1.7166,1.6958,1.6778,1.6607,1.6664,1.6468,1.6258,1.6122,1.6057,1.6736,1.6404,1.6133,1.5921,1.5866,1.5801,1.5642,1.5556,1.5402,1.5322,1.5316,1.5223,1.5065,1.5014,1.4964,1.5334,1.5238,1.5012,1.4924,1.4833,1.4807,1.4735,1.468,1.4581,1.4479,1.4528,1.4425,1.4393,1.4286,1.4249,1.4698,1.4526,1.4428,1.4284,1.4155,1.4546,1.4283,1.4197,1.4156,1.4057,1.4084,1.3969,1.3936,1.3894,1.3786,1.3849,1.3703,1.3733,1.3679,1.3567,1.4604,1.4501,1.4381,1.4284,1.4148,1.4139,1.3989,1.3953,1.39,1.386,1.3882,1.3762,1.3647,1.359,1.3462,1.4268,1.4064,1.3935,1.3882,1.3702,1.3797,1.3687,1.3627,1.3634,1.3519,1.3548,1.3411],"an":[45,46,56],"rp":[98,108,90,89,112,110,97,90,89,89,92,90,91,90,87,88,86,83,78,74,73,72,72,71,70,69,71,70,69,68,68,68,68,65,64,62,60,59,57,56,56,57,55,54,52,54,58,59,58,59,58,56,55,53,50,50,50,49,49,49,46,44,43,42,39,38,37,35,33,32,32,32,31,31,30,30,30,30,29,29,27,25,24,16,15,14,15,15,15,13,12,9,7,7,7,9,3,2,1,0,-1,-2,-3,-5,-5,-3,2,5,5,11,6,5,2,2,1,0,-1,-2,-5,-5,-7,-4,-3,-1,0,-2,-5,-7,-5,-5,-11,-12],"eol":97}};
+    let B=Object.keys(D);
+    let cur='B0005';
+    const $=id=>document.getElementById(id),P=(a,b)=>a.map((v,i)=>[v,b[i]]);
+
+    function ax(w,h,x0,x1,y0,y1,yl,m,k=4){
+      let s='',l=46,r=12,t=14,bt=36;
+      const X=v=>l+(v-x0)/(x1-x0)*(w-l-r),Y=v=>h-bt-(v-y0)/(y1-y0)*(h-bt-t);
+      for(let i=0;i<=k;i++){
+        const v=y0+(y1-y0)*i/k;
+        s+=`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(m||0)}</text>`;
+      }
+      for(let i=0;i<=4;i++){
+        const v=Math.round(x0+(x1-x0)*i/4);
+        s+=`<text x="${X(v)}" y="${h-19}" text-anchor="middle">${v}</text>`;
+      }
+      s+=`<text x="${(l+w-r)/2}" y="${h-4}" text-anchor="middle">Charge cycle</text><text x="12" y="${h/2}" transform="rotate(-90 12 ${h/2})" text-anchor="middle">${yl}</text>`;
+      return{s,X,Y,l,r,t,bt};
+    }
+
+    const path=(pts,X,Y)=>pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+
+    function attachHover(svgId,w,h,a,x0,x1,getInfo){
+      const svg=$(svgId),tip=$('tip');
+      const guide=document.createElementNS('http://www.w3.org/2000/svg','line');
+      guide.setAttribute('y1',a.t);guide.setAttribute('y2',h-a.bt);
+      guide.setAttribute('stroke','var(--amb)');guide.setAttribute('stroke-dasharray','3 3');
+      guide.style.display='none';
+      svg.appendChild(guide);
+      svg.onmousemove=e=>{
+        const rect=svg.getBoundingClientRect();
+        const sx=(e.clientX-rect.left)*(w/rect.width);
+        const cyc=Math.round(x0+(sx-a.l)/(w-a.l-a.r)*(x1-x0));
+        if(cyc<x0||cyc>x1){guide.style.display='none';tip.style.display='none';return;}
+        const gx=a.X(cyc);
+        guide.setAttribute('x1',gx);guide.setAttribute('x2',gx);guide.style.display='block';
+        tip.innerHTML=getInfo(cyc);
+        tip.style.display='block';
+        tip.style.left=Math.min(window.innerWidth-tip.offsetWidth-12,e.clientX+14)+'px';
+        tip.style.top=Math.max(10,e.clientY-36)+'px';
+      };
+      svg.onmouseleave=()=>{guide.style.display='none';tip.style.display='none';};
+    }
+
+    function hero(){
+      const d=D.B0005,c0=d.cap[0],soh=d.cap.map(v=>v/c0*100),n=soh.length,a=ax(560,300,1,n,60,100,'State of health (%)');
+      const el=140/c0;
+      $('hero').innerHTML=a.s+`<line x1="46" x2="548" y1="${a.Y(el)}" y2="${a.Y(el)}" stroke="#d98a14" stroke-dasharray="5 4"/><text x="54" y="${a.Y(el)-6}" style="fill:#f0b24f">End of life, 1.4 Ah</text><path d="${path(P(d.cap.map((_,i)=>i+1),soh),a.X,a.Y)}" fill="none" stroke="#2fd07f" stroke-width="2.5"/>`;
+      attachHover('hero',560,300,a,1,n,c=>`<b>B0005 · Cycle ${c}</b><br>${d.cap[c-1].toFixed(4)} Ah (${soh[c-1].toFixed(1)}% SOH)`);
+    }
+
+    function draw(){
+      const d=D[cur],c0=d.cap[0],soh=d.cap.map(v=>v/c0*100),n=soh.length,cy=d.cyc||d.cap.map((_,i)=>i+1),cMin=cy[0],cMax=cy[n-1],last=soh[n-1];
+      const idxOf=c=>{let best=0,dist=Infinity;for(let i=0;i<n;i++){const dd=Math.abs(cy[i]-c);if(dd<dist){dist=dd;best=i;}}return best;};
+      const lo=Math.floor(Math.min(...soh,140/c0)/10)*10,a=ax(520,300,cMin,cMax,lo,100,'State of health (%)',0,(100-lo)/10),el=140/c0;
+      let s=a.s+`<line x1="46" x2="508" y1="${a.Y(el)}" y2="${a.Y(el)}" stroke="var(--amb)" stroke-dasharray="5 4"/><text x="54" y="${a.Y(el)-6}" style="fill:var(--amb)">End of life (1.4 Ah)</text><path d="${path(P(cy,soh),a.X,a.Y)}" fill="none" stroke="var(--lime)" stroke-width="2.2"/>`;
+      d.an.forEach(c=>{const idx=cy.indexOf(c);if(idx>=0)s+=`<circle cx="${a.X(c)}" cy="${a.Y(soh[idx])}" r="5" fill="var(--amb)" stroke="var(--bg)" stroke-width="1.5"/>`;});
+      $('c1').innerHTML=s;
+      $('f1').innerHTML=`<b>State of health.</b> ${d.an.length?`Amber dots mark ${d.an.length} flagged reading${d.an.length>1?'s':''} (cycle${d.an.length>1?'s':''} ${d.an.join(', ')}).`:'No readings were flagged.'}`;
+      attachHover('c1',520,300,a,cMin,cMax,c=>{
+        const i=idxOf(c),rc=cy[i],flag=d.an.includes(rc)?' · <span style="color:#f0b24f">Anomaly</span>':'';
+        const spTxt=d.sp?`<br>RF SOH est: ${d.sp[i].toFixed(1)}%`:'';
+        return`<b>${cur} · Cycle ${rc}</b>${flag}<br>Capacity: ${d.cap[i].toFixed(4)} Ah<br>SOH: ${soh[i].toFixed(1)}%${spTxt}`;
+      });
+
+      const e=d.eol,endCyc=e||cMax,act=[],pr=[];
+      for(let i=0;i<n;i++){
+        if(cy[i]>endCyc)break;
+        if(e)act.push([cy[i],e-cy[i]]);
+        if(d.rp[i]!=null)pr.push([cy[i],Math.max(0,d.rp[i])]);
+      }
+      const mx=Math.max(10,Math.ceil(Math.max(...pr.map(p=>p[1]),...act.map(p=>p[1]))/40)*40);
+      const b=ax(520,300,cMin,endCyc,0,mx,'Cycles left');
+      const ln=(p,c,x)=>`<path d="${path(p,b.X,b.Y)}" fill="none" stroke="${c}" stroke-width="2.2" ${x||''}/>`;
+      $('c2').innerHTML=b.s+(e?ln(act,'var(--mut)','stroke-dasharray="5 4"'):'')+ln(pr,'var(--lime)');
+      $('f2').innerHTML=e?`<b>Remaining useful life.</b> Dashed grey is the true value, green is the Random Forest estimate${d.custom?'':' for this held-out cell'}.`:`<b>Remaining useful life.</b> This cell never reached 1.4 Ah, so only the model's estimate is shown.`;
+      attachHover('c2',520,300,b,cMin,endCyc,c=>{
+        const i=idxOf(c),rc=cy[i],trueRul=e?`True: ${e-rc} cycles<br>`:'';
+        const rawPred=d.rp[i];
+        const dispPred=rawPred<0?`0 (raw ${rawPred})`:rawPred;
+        return`<b>${cur} · Cycle ${rc}</b><br>${trueRul}Predicted: ${dispPred} cycles`;
+      });
+
+      $('kpi').innerHTML=[[d.cap[0].toFixed(2)+' Ah','First capacity'],[d.cap[n-1].toFixed(2)+' Ah','Last capacity'],[last.toFixed(1)+'%','Final health'],[e?'Cycle '+e:'Not reached','Reached 1.4 Ah'],[d.an.length,'Flagged readings']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+      let note='';
+      if(cur==='B0007')note=`B0007 ended at ${last.toFixed(1)}% health with a capacity of ${d.cap[n-1].toFixed(4)} Ah, so it never hit the end-of-life line.`;
+      else if(cur==='B0006')note='B0006 started above 2 Ah and faded the fastest, which is why it is the hardest cell for the health model.';
+      else if(d.custom){
+        const imp=d.imputed&&d.imputed.length?` Default medians used for: ${d.imputed.join(', ')}.`:'';
+        note=`Scored by Python Random Forest on ${n} uploaded cycles (final predicted SOH: ${d.sp[n-1].toFixed(1)}%).${imp}`;
+      }
+      $('note').textContent=note;
+      document.querySelectorAll('#tabs button[data-b]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b===cur));
+    }
+
+    function renderTabs(){
+      B=Object.keys(D);
+      $('tabs').innerHTML=B.map(b=>`<button type="button" data-b="${b}" aria-pressed="${b===cur}">${b}</button>`).join('')+'<button type="button" class="add-btn" id="openUploadBtn">+ Add data</button>';
+    }
+    $('tabs').onclick=e=>{
+      const t=e.target.closest('button');
+      if(!t)return;
+      if(t.id==='openUploadBtn'){openModal();return;}
+      if(t.dataset&&t.dataset.b){cur=t.dataset.b;draw();}
+    };
+
+    const modal=$('uploadModal'),errBox=$('uploadErr');
+    function openModal(){errBox.style.display='none';modal.classList.add('open');$('cellIdInput').focus();}
+    function closeModal(){modal.classList.remove('open');}
+    $('closeModal').onclick=closeModal;
+    modal.onclick=e=>{if(e.target===modal)closeModal();};
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))closeModal();});
+
+    $('csvFileInput').onchange=async e=>{
+      const f=e.target.files&&e.target.files[0];
+      if(!f)return;
+      $('csvTextInput').value=await f.text();
+      if(!$('cellIdInput').value.trim()||$('cellIdInput').value==='Custom-1'){
+        $('cellIdInput').value=f.name.replace(/\.[^.]+$/,'').slice(0,24)||'Custom-1';
+      }
+    };
+
+    $('loadSampleBtn').onclick=()=>{
+      $('cellIdInput').value='Custom-Test';
+      $('csvTextInput').value=[
+        'cycle,capacity_ah,discharge_time_s,mean_voltage,min_voltage,max_temp_c,mean_temp_c',
+        '1,1.8520,3680.5,3.531,2.610,38.90,32.55',
+        '2,1.8415,3660.2,3.538,2.590,38.95,32.60',
+        '3,1.8290,3630.0,3.542,2.620,38.75,32.45',
+        '4,1.8150,3560.4,3.551,2.640,38.55,32.35',
+        '5,1.8010,3445.0,3.560,2.660,38.30,32.10',
+        '6,1.7620,3315.8,3.556,2.650,38.70,32.25',
+        '7,1.7100,3238.0,3.545,2.645,38.90,32.05',
+        '8,1.6420,3175.4,3.534,2.680,39.35,32.35',
+        '9,1.5640,3095.1,3.516,2.685,39.30,32.10',
+        '10,1.4850,3020.2,3.505,2.690,40.40,33.10',
+        '11,1.3960,2918.6,3.487,2.670,40.85,33.40',
+        '12,1.3440,2855.1,3.473,2.632,41.05,33.42'
+      ].join('\n');
+      errBox.style.display='none';
+    };
+
+    $('runPredictBtn').onclick=async()=>{
+      errBox.style.display='none';
+      const csvText=$('csvTextInput').value.trim();
+      const batteryId=$('cellIdInput').value.trim()||'Custom-1';
+      if(!csvText){errBox.textContent='Please upload a CSV file or paste/load cycle rows first.';errBox.style.display='block';return;}
+      const btn=$('runPredictBtn');btn.disabled=true;btn.textContent='Scoring...';
+      try{
+        const res=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({battery_id:batteryId,csv:csvText})});
+        const out=await res.json();
+        if(!res.ok)throw new Error(out.error||'Prediction request failed');
+        if(!out.cells||!out.cells.length)throw new Error('No valid cell rows returned.');
+        out.cells.forEach(c=>{c.data.imputed=c.summary.imputed_columns;D[c.battery_id]=c.data;});
+        cur=out.cells[0].battery_id;
+        renderTabs();draw();closeModal();
+      }catch(err){
+        errBox.textContent=err.message.includes('Failed to fetch')?'Python ML server is not reachable. Start it with: python server.py':err.message;
+        errBox.style.display='block';
+      }finally{btn.disabled=false;btn.textContent='Run model & plot';}
+    };
+
+    function initScrollMotion(){
+      const els=document.querySelectorAll('[data-reveal]');
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        els.forEach(el=>el.classList.add('is-in'));
+        return;
+      }
+      if('IntersectionObserver' in window){
+        const io=new IntersectionObserver(entries=>{
+          entries.forEach(en=>{if(en.isIntersecting){en.target.classList.add('is-in');io.unobserve(en.target);}});
+        },{threshold:0.12});
+        els.forEach(el=>io.observe(el));
+      }else{
+        els.forEach(el=>el.classList.add('is-in'));
+      }
+
+      const heroSec=$('heroSection'),bgHero=$('bgHero');
+      const scrubPairs=[
+        [$('fleet'),$('fleetBgWrap'),$('bgFleet')],
+        [$('analytics'),$('dashBgWrap'),$('bgDash')],
+        [$('method'),$('methodBgWrap'),$('bgMethod')]
+      ];
+      const footSec=$('footerSection'),bgFooter=$('bgFooter');
+      const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+      let ticking=false;
+
+      function update(){
+        ticking=false;
+        const vh=window.innerHeight||800;
+        if(heroSec&&bgHero){
+          const hr=heroSec.getBoundingClientRect();
+          const hp=clamp(-hr.top/Math.max(1,hr.height),0,1.4);
+          bgHero.style.transform=`translate3d(0,${(hp*64).toFixed(1)}px,0) scale(${(1.07-hp*0.05).toFixed(4)})`;
+        }
+        scrubPairs.forEach(([sec,wrap,img])=>{
+          if(!sec||!wrap||!img)return;
+          const r=sec.getBoundingClientRect();
+          const enter=clamp((vh-r.top)/(vh*0.68),0,1);
+          const iy=((1-enter)*7).toFixed(2);
+          const ix=((1-enter)*3.5).toFixed(2);
+          const ir=((1-enter)*16).toFixed(1);
+          wrap.style.clipPath=`inset(${iy}% ${ix}% round ${ir}px)`;
+          const drift=clamp((vh-r.top)/(vh+r.height),0,1);
+          img.style.transform=`translate3d(0,${((drift-0.5)*-72).toFixed(1)}px,0) scale(${(1.02+drift*0.05).toFixed(4)})`;
+        });
+        if(footSec&&bgFooter){
+          const tr=footSec.getBoundingClientRect();
+          const fdrift=clamp((vh-tr.top)/(vh+tr.height),0,1);
+          bgFooter.style.transform=`translate3d(0,${((fdrift-0.5)*-48).toFixed(1)}px,0) scale(1.05)`;
+        }
+      }
+
+      const onScroll=()=>{if(!ticking){ticking=true;requestAnimationFrame(update);}};
+      window.addEventListener('scroll',onScroll,{passive:true});
+      window.addEventListener('resize',onScroll,{passive:true});
+      update();
+    }
+
+    renderTabs();hero();draw();initScrollMotion();
+  </script>
+</body>
+</html>
